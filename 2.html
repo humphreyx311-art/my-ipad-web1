@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>智造中国：科技跃迁挑战</title>
+    <style>
+        :root { --main-blue: #00f2ff; --bg-dark: #0a0e14; }
+        body { 
+            margin: 0; 
+            background: var(--bg-dark); 
+            color: white; 
+            font-family: "PingFang SC", "Helvetica Neue", sans-serif; 
+            overflow: hidden;
+            padding-bottom: env(safe-area-inset-bottom);
+            /* 禁止系统默认的长按选择，让它更像 App */
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        #game-container { width: 100vw; height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .tech-card { 
+            width: 85%; 
+            max-width: 500px; 
+            padding: 25px; 
+            border: 2px solid var(--main-blue); 
+            border-radius: 20px; 
+            box-shadow: 0 0 30px rgba(0,242,255,0.2); 
+            background: rgba(16, 24, 32, 0.95);
+            backdrop-filter: blur(10px);
+        }
+        h1 { color: var(--main-blue); text-align: center; font-size: 1.6rem; margin-top: 0; }
+        .question { font-size: 1.1rem; line-height: 1.6; margin-bottom: 20px; min-height: 80px; }
+        .options { display: grid; gap: 12px; }
+        
+        button { 
+            background: rgba(0, 242, 255, 0.1); 
+            color: white; 
+            border: 1px solid var(--main-blue); 
+            padding: 18px; 
+            border-radius: 12px; 
+            cursor: pointer; 
+            transition: all 0.1s; 
+            font-size: 1.1rem;
+            /* 解决点击灰影问题 */
+            -webkit-tap-highlight-color: transparent;
+            /* 确保触摸能被穿透 */
+            touch-action: manipulation;
+        }
+        /* 增加反馈感 */
+        button:active { background: var(--main-blue); color: black; transform: scale(0.96); }
+        
+        #progress { width: 100%; height: 8px; background: #222; margin-top: 25px; border-radius: 4px; overflow: hidden; }
+        #progress-bar { width: 0%; height: 100%; background: var(--main-blue); transition: 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
+        #visual-box { width: 120px; height: 120px; margin: 0 auto 15px; display: flex; align-items: center; justify-content: center; position: relative; font-size: 4rem; }
+        .floating { animation: float 3s ease-in-out infinite; }
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+        
+        .msg { 
+            position: fixed; 
+            top: 40px; 
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80%;
+            max-width: 400px;
+            padding: 15px 20px; 
+            border-radius: 15px; 
+            display: none; 
+            z-index: 100;
+            text-align: center;
+            font-weight: bold;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            pointer-events: none; /* 防止消息框挡住点击 */
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div class="tech-card">
+        <h1>智造中国</h1>
+        <div id="visual-box" class="floating">🚀</div>
+        <div id="quiz-area">
+            <div class="question" id="q-text">系统初始化中...</div>
+            <div class="options" id="opt-container"></div>
+        </div>
+        <div id="progress"><div id="progress-bar"></div></div>
+        <p style="text-align:center; font-size: 0.9rem; color: #888; margin-top:15px;">科技解锁进度: <span id="p-text" style="color:var(--main-blue)">0</span>/5</p>
+    </div>
+</div>
+
+<div id="msg-box" class="msg"></div>
+
+<script>
+    const techData = [
+        { title: "【量子通信】", q: "中国发射了全球首颗量子科学实验卫星，它的名字是？", options: ["墨子号", "张衡号", "天问一号"], correct: 0, icon: "⚛️", fact: "2016年发射，使中国量子通信世界领先。" },
+        { title: "【深海探索】", q: "中国自主研发、下潜超万米的载人潜水器是？", options: ["蛟龙号", "奋斗者号", "深海一号"], correct: 1, icon: "🚢", fact: "奋斗者号在马里亚纳海沟成功下潜10909米。" },
+        { title: "【空间站】", q: "中国空间站的核心舱被命名为？", options: ["问天", "梦天", "天和"], correct: 2, icon: "🛰️", fact: "天和核心舱是空间站的管理和生活中心。" },
+        { title: "【半导体】", q: "华为Mate 60系列搭载的具有自主知识产权的芯片是？", options: ["麒麟 (Kirin)", "骁龙", "天玑"], correct: 0, icon: "📱", fact: "麒麟芯片回归象征半导体产业链重大突破。" },
+        { title: "【人工智能】", q: "中国在哪个AI领域的专利和应用规模处于世界顶尖？", options: ["元宇宙", "视觉与大语言模型", "复古编程"], correct: 1, icon: "🤖", fact: "在人脸识别、自动驾驶等领域形成全球竞争力。" }
+    ];
+
+    let currentStep = 0;
+
+    function loadQuestion() {
+        if(currentStep >= techData.length) {
+            document.getElementById('quiz-area').innerHTML = `
+                <div style="text-align:center;">
+                    <h2 style="color:#00ff00;">🎉 跃迁成功！</h2>
+                    <p>你已成功解锁中国5大核心科技档案。你的科学素养评级：特级。</p>
+                    <button id="restart-btn" style="width:100%; margin-top:20px;">重新启动系统</button>
+                </div>
+            `;
+            // 为重新开始按钮添加监听
+            document.getElementById('restart-btn').onpointerdown = () => location.reload();
+            return;
+        }
+
+        const data = techData[currentStep];
+        document.getElementById('visual-box').innerText = data.icon;
+        document.getElementById('q-text').innerText = `${data.title} ${data.q}`;
+        
+        const optContainer = document.getElementById('opt-container');
+        optContainer.innerHTML = '';
+        data.options.forEach((opt, index) => {
+            const btn = document.createElement('button');
+            btn.innerText = opt;
+            // 关键修改：使用 onpointerdown 代替 onclick 适配 iPad 触控
+            btn.onpointerdown = (e) => {
+                e.preventDefault(); 
+                checkAnswer(index);
+            };
+            optContainer.appendChild(btn);
+        });
+        updateProgress();
+    }
+
+    function checkAnswer(index) {
+        const data = techData[currentStep];
+        if(index === data.correct) {
+            showMsg("正确！" + data.fact, "#004422");
+            currentStep++;
+            setTimeout(loadQuestion, 2000);
+        } else {
+            showMsg("数据匹配失败，请重新分析", "#440000");
+        }
+    }
+
+    function showMsg(text, color) {
+        const msg = document.getElementById('msg-box');
+        msg.innerText = text;
+        msg.style.display = 'block';
+        msg.style.background = color;
+        msg.style.border = "1px solid " + (color === "#004422" ? "#00ff00" : "#ff0000");
+        setTimeout(() => msg.style.display = 'none', 1800);
+    }
+
+    function updateProgress() {
+        const percent = (currentStep / techData.length) * 100;
+        document.getElementById('progress-bar').style.width = percent + '%';
+        document.getElementById('p-text').innerText = currentStep;
+    }
+
+    // 确保页面加载完成后初始化
+    //window.onload = loadQuestion;
+   loadQuestion();
+</script>
+</body>
+</html>
